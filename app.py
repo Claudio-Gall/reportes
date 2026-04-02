@@ -378,6 +378,70 @@ if uploaded_file is not None:
             with c1: st.plotly_chart(fig2, use_container_width=True)
             with c2: st.plotly_chart(fig3, use_container_width=True)
 
+            # --- NUEVOS GRÁFICOS ESTRATÉGICOS ---
+            st.markdown("### 💎 Perspectiva Estratégica para Inversionistas & Directorio")
+
+            # 1. BUBBLE CHART (Desplazamiento de Bloques)
+            fig4 = go.Figure()
+            for g, name in zip(["7. Total Oxide/Mixed", "8. Total Sulfide"], ["Óxidos / Mixtos", "Sulfuros"]):
+                kt_b, au_b, koz_b = get_val(g, 'ind', 0), get_val(g, 'ind', 1), get_val(g, 'ind', 2)
+                kt_n, au_n, koz_n = get_val(g, 'right_ind', 0), get_val(g, 'right_ind', 1), get_val(g, 'right_ind', 2)
+                
+                # Base
+                fig4.add_trace(go.Scatter(x=[kt_b], y=[au_b], mode='markers+text', text=[f"{name} (Antiguo)"], textposition="bottom center",
+                                          marker=dict(size=max(koz_b/50, 15), color='#8c8c8c', line=dict(width=2, color='#555')), name=f"Base {name}", showlegend=False))
+                # Nuevo
+                fig4.add_trace(go.Scatter(x=[kt_n], y=[au_n], mode='markers+text', text=[f"{name} (Nuevo)"], textposition="top center",
+                                          marker=dict(size=max(koz_n/50, 15), color='#0b5e82', line=dict(width=2, color='#042a3b')), name=f"Nuevo {name}", showlegend=False))
+                
+                # Vector Flecha
+                fig4.add_annotation(x=kt_n, y=au_n, ax=kt_b, ay=au_b, xref="x", yref="y", axref="x", ayref="y",
+                                    showarrow=True, arrowhead=2, arrowsize=1.5, arrowwidth=2, arrowcolor="#1385b5")
+            
+            fig4.update_layout(title="Desplazamiento Riesgo/Valor (Burbuja = Oro Contenido Koz Au)", xaxis_title="Tonelaje Total Extraíble (Kt)", yaxis_title="Ley Promedio (Au g/t)", template='plotly_white')
+            
+            # 2. SUNBURST (Tipología del Oro Nuevo)
+            labels_sb = ["Oro Total", "In situ", "Dumps", "IS - Oxi/Mix", "IS - Sulf", "D - Oxi", "D - Mix", "D - Sulf"]
+            parents_sb = ["", "Oro Total", "Oro Total", "In situ", "In situ", "Dumps", "Dumps", "Dumps"]
+            v_is_oxi, v_is_sulf = get_val("1. In situ Fresh Oxide/Mixed", "right_ind", 2), get_val("2. In situ Fresh Sulfide", "right_ind", 2)
+            v_d_ox, v_d_mix, v_d_sulf = get_val("4. Dumps Oxide", "right_ind", 2), get_val("5. Dumps Mixed", "right_ind", 2), get_val("6. Dumps Sulfide", "right_ind", 2)
+            
+            v_insitu, v_dumps = v_is_oxi + v_is_sulf, v_d_ox + v_d_mix + v_d_sulf
+            v_total = v_insitu + v_dumps
+            values_sb = [v_total, v_insitu, v_dumps, v_is_oxi, v_is_sulf, v_d_ox, v_d_mix, v_d_sulf]
+            text_sb = [f"{v:,.0f} Koz" for v in values_sb]
+            
+            fig5 = go.Figure(go.Sunburst(
+                labels=labels_sb, parents=parents_sb, values=values_sb, maxdepth=3,
+                marker=dict(colors=["#0b5e82", "#1385b5", "#6fb9d6", "#ff9900", "#ff4400", "#ffaa33", "#ffbb66", "#883300"]),
+                hovertext=text_sb, hoverinfo="label+text"
+            ))
+            fig5.update_layout(title="Radiografía Estructural (Origen del Oro / Koz Au)", margin=dict(t=40, l=0, r=0, b=0), template='plotly_white')
+
+            # 3. RADAR CHART (Huella Poligonal)
+            metals = ['Oro (Koz)', 'Plata (Koz)', 'Cobre (Klbs)', 'Au_Eq (Koz)']
+            def sum_metals(side):
+                return [
+                    get_val("7. Total Oxide/Mixed", side, 2) + get_val("8. Total Sulfide", side, 2),
+                    get_val("7. Total Oxide/Mixed", side, 4) + get_val("8. Total Sulfide", side, 4),
+                    get_val("7. Total Oxide/Mixed", side, 6) + get_val("8. Total Sulfide", side, 6),
+                    get_val("7. Total Oxide/Mixed", side, 8) + get_val("8. Total Sulfide", side, 8)
+                ]
+            base_m, new_m = sum_metals('ind'), sum_metals('right_ind')
+            max_m = [max(b, n) for b, n in zip(base_m, new_m)]
+            base_norm = [b/m*100 if m else 0 for b, m in zip(base_m, max_m)]
+            new_norm = [n/m*100 if m else 0 for n, m in zip(new_m, max_m)]
+            
+            fig6 = go.Figure()
+            fig6.add_trace(go.Scatterpolar(r=base_norm, theta=metals, fill='toself', name='Modelo Base', marker=dict(color='#8c8c8c')))
+            fig6.add_trace(go.Scatterpolar(r=new_norm, theta=metals, fill='toself', name='Nuevo Modelo', marker=dict(color='#0b5e82')))
+            fig6.update_layout(polar=dict(radialaxis=dict(visible=False, range=[0, 100])), showlegend=True, title="Huella Metalúrgica (Desarrollo Multimetal %)", template='plotly_white')
+
+            st.plotly_chart(fig4, use_container_width=True)
+            c3, c4 = st.columns(2)
+            with c3: st.plotly_chart(fig5, use_container_width=True)
+            with c4: st.plotly_chart(fig6, use_container_width=True)
+
     except Exception as e:
         st.error(f"Error procesando el archivo: {e}")
         st.info("Asegúrate de subir el archivo correcto.")
